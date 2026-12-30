@@ -1,0 +1,7 @@
+# Copia a .dev.vars para desarrollo local. Nunca subas la clave al repositorio.
+DEV_NO_AUTH = "1"
+# Per provar l'entrada amb clau: treu DEV_NO_AUTH i posa-hi la clau que proposa http://127.0.0.1:8787/entrar.
+# CLAU_ENTRADA = ""
+# EB_APP_ID = "identificador de la teva aplicació d'Enable Banking"
+EB_PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+EB_REDIRECT_URL = "http://localhost:8787/api/banc/tornada"

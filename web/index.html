@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ca">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
+    <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#151515" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Despeses" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <!-- Pantalles d'inici d'iOS (generades amb scripts/splash.cjs) -->
+    <link rel="apple-touch-startup-image" href="/splash/splash-1320x2868-brand.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/splash-1260x2736-brand.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/splash-1206x2622-brand.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/splash-1290x2796-brand.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/splash-1179x2556-brand.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/splash-1284x2778-brand.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/splash-1170x2532-brand.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/splash-1125x2436-brand.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/splash-1242x2688-brand.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/splash-828x1792-brand.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/splash-750x1334-brand.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <!-- La posa vite.config.ts en construir; la fa servir web/src/versio.ts. -->
+    <meta name="versio" content="__VERSIO__" />
+    <title>Despeses</title>
+    <!-- Just després de publicar, Cloudflare pot trigar uns segons a tenir l'script o els estils i la primera obertura
+         sortiria en blanc: es torna a obrir, fins a tres cops per minut. Qui ja té la còpia desada no hi passa mai. -->
+    <script>
+      addEventListener("error", function (e) {
+        var x = e.target, k = "obertura-reintents", v, ara = Date.now();
+        if (!x || !(x.tagName === "SCRIPT" || (x.tagName === "LINK" && x.rel === "stylesheet")) || !navigator.onLine) return;
+        try {
+          v = JSON.parse(sessionStorage.getItem(k)) || { n: 0, at: ara };
+          if (ara - v.at > 60000) v = { n: 0, at: ara };
+          if (v.n >= 3) return;
+          sessionStorage.setItem(k, JSON.stringify({ n: v.n + 1, at: v.at }));
+        } catch (_) { return; }
+        setTimeout(function () { location.reload(); }, 700 * (v.n + 1));
+      }, true);
+    </script>
+    <!-- Mateix fons que la pantalla d'inici, perquè no hi hagi cap flaix en obrir l'app. -->
+    <style>html,body{background:#f6f5f2}@media (prefers-color-scheme:dark){html,body{background:#121212}}</style>
+    <!-- En canviar de versió sola, la pantalla d'abans es queda fins que la nova ja és pintada: no es veu cap parpelleig. -->
+    <style>@view-transition{navigation:auto}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}</style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

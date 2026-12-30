@@ -1,0 +1,3 @@
+# Fitxers fora de Git que cada worktree nou copia del checkout principal.
+.dev.vars
+CLAUDE.local.md

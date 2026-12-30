@@ -1,0 +1,25 @@
+name = "despeses"
+main = "src/worker/index.ts"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
+# Les variables i els secrets de cada instal·lació es posen al panell de Cloudflare, no aquí (llista al README).
+# Amb keep_vars, publicar no els esborra.
+keep_vars = true
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/entrar"]
+
+[[d1_databases]]
+binding = "DB"
+# Sense nom ni identificador, expressament: són de cada instal·lació.
+#  - Còpia nova: Cloudflare crea la base en publicar per primer cop i després es reaprofita sempre la mateixa.
+#  - Instal·lació amb dades: `npm run deploy` amb la variable D1_DATABASE_ID (scripts/desplega.mjs).
+# No hi posis només database_name: si no coincideix amb el nom real, es crea una base nova i buida.
+
+# Sincronización automática: 7:00 y 19:00 hora peninsular (UTC+1 en invierno).
+# Còpia de seguretat setmanal a GitHub: diumenge 3:00 UTC (ha de coincidir amb BACKUP_CRON a src/worker/index.ts).
+[triggers]
+crons = ["0 6,18 * * *", "0 3 * * SUN"]

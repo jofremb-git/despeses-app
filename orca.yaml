@@ -1,0 +1,6 @@
+# Deixa a punt cada worktree nou que crea Orca: l'agent no comença fins que això acaba.
+# Els fitxers privats que cal copiar del checkout principal són a .worktreeinclude.
+setupAgentStartupPolicy: wait-for-setup
+scripts:
+  setup: |
+    npm ci --prefer-offline --no-audit --no-fund

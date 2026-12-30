@@ -1,0 +1,22 @@
+# Només per mesurar en local (scripts/velocitat/mesura.mjs). No es desplega mai: la base és inventada.
+name = "despeses-mesura"
+main = "worker.ts"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "../../dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# Tot passa pel Worker de mesura, que hi afegeix la xarxa simulada i compta peticions i bytes.
+run_worker_first = true
+
+# El dispositiu de prova hi és com si hagués entrat amb Access. Valors inventats: aquí no s'hi entra mai de debò.
+[vars]
+ACCESS_TEAM = "mesura"
+ACCESS_AUD = "mesura"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mesura"
+database_id = "00000000-0000-0000-0000-000000000000"
