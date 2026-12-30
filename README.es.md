@@ -77,6 +77,7 @@ Cloudflare guarda 7 días de historial en el plan gratuito ([D1 Time Travel](htt
 - **«Falta la clave de entrada».** El secreto no está, o no es una clave larga al azar como la que propone la app.
 - **La publicación dice que falta `D1_DATABASE_ID`.** No se ha publicado nada. Vuelve al paso 3.
 - **El banco se conecta pero no hay cuentas.** Vincúlalas antes en Enable Banking, con **Link accounts**.
+- **Un banco deja de funcionar tras conectarlo en otro sitio.** Algunos bancos sólo mantienen el último permiso. Vuelve a conectarlo en **Ajustes → Bancos y cuentas**.
 - **Has perdido la clave.** Cambia el secreto en Cloudflare. Habrá que volver a entrar en cada dispositivo.
 
 ## Colaborar y licencia

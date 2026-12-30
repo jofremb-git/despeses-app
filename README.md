@@ -77,6 +77,7 @@ Cloudflare keeps 7 days of history on the free plan ([D1 Time Travel](https://de
 - **"The access key is missing".** The secret isn't there, or isn't a long random key like the one the app suggests.
 - **The build says `D1_DATABASE_ID` is missing.** Nothing was published. Go back to step 3.
 - **The bank connects but there are no accounts.** Link them first in Enable Banking, with **Link accounts**.
+- **A bank stops working after you connect it somewhere else.** Some banks keep only the latest permission. Connect it again in **Settings → Banks and accounts**.
 - **You lost your key.** Change the secret in Cloudflare. Every device will have to sign in again.
 
 ## Contributing and licence
