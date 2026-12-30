@@ -81,6 +81,8 @@ Cloudflare keeps 7 days of history on the free plan ([D1 Time Travel](https://de
 
 ## Contributing and licence
 
+The app is written in Catalan and Spanish. No native speaker has reviewed the other translations yet: if something sounds wrong, open an issue.
+
 Security problems: see [SECURITY.md](SECURITY.md). Never put real bank data in an issue.
 
 [AGPL-3.0](LICENSE). If you let other people use a modified version, you must offer them its source code. Bank names and logos belong to their owners. This project isn't linked to Enable Banking, Cloudflare or any bank, and comes with no warranty.

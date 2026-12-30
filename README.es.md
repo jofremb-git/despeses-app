@@ -81,6 +81,8 @@ Cloudflare guarda 7 días de historial en el plan gratuito ([D1 Time Travel](htt
 
 ## Colaborar y licencia
 
+La app está escrita en catalán y castellano. Las demás traducciones no las ha revisado aún ningún nativo: si algo suena mal, abre una incidencia.
+
 Problemas de seguridad: mira [SECURITY.md](SECURITY.md). No pongas nunca datos reales del banco en una incidencia.
 
 [AGPL-3.0](LICENSE). Si dejas que otras personas usen una versión modificada, tienes que ofrecerles su código. Los nombres y logos de los bancos son de sus dueños. Este proyecto no tiene relación con Enable Banking, Cloudflare ni ningún banco, y no ofrece garantías.
