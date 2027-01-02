@@ -860,6 +860,8 @@ app.post("/edenred/pagament", async (c) => {
   }
   // Disparador «Notificación»: arriba el text de la notificació de Wallet en base64.
   const b = body as { b64?: unknown; prova?: unknown; id?: unknown; data?: unknown };
+  // Text cru de la notificació, per desar-lo també al registre quan el pagament entra bé.
+  let avisCru = "";
   if (b && typeof b.b64 === "string") {
     let notice = "";
     try { notice = decodeB64(b.b64); } catch { await logError("Base64 no vàlid", text); return c.json({ error: T(c, "Base64 no vàlid"), missatge: T(c, "Error: la drecera no ha enviat dades") }, 400); }
@@ -876,6 +878,7 @@ app.post("/edenred/pagament", async (c) => {
         .bind(logText(new Avis(w.ignorat), undefined, JSON.stringify(notice).slice(0, 400))).run();
       return c.json({ ok: true, ignorat: true, missatge: T(c, w.ignorat) });
     }
+    avisCru = notice;
     body = { id: b.id, data: b.data, comerc: w.comerc, import: w.import };
   }
   const p = parseApplePay(body as any);
@@ -926,7 +929,7 @@ app.post("/edenred/pagament", async (c) => {
      WHERE t.account_id = ? AND t.ext_id = ?`,
   ).bind(acc!.id, raw.entry_reference).first<{ id: number; merchant: string; category: string | null }>();
   await db.prepare("INSERT INTO sync_log (account_id, trigger, pages, new_tx, status, detail) VALUES (?, 'apple_pay', 0, 1, 'ok', ?)")
-    .bind(acc!.id, `${p.merchant} ${centsToEuro(p.amount)} ${moneda === "EUR" ? "€" : moneda}`).run();
+    .bind(acc!.id, `${p.merchant} ${centsToEuro(p.amount)} ${moneda === "EUR" ? "€" : moneda}${avisCru ? ` ← ${JSON.stringify(avisCru).slice(0, 400)}` : ""}`).run();
   return c.json({
     ok: true,
     id: row?.id,
@@ -1030,6 +1033,7 @@ async function refreshLogos(env: Env): Promise<{ at: number; map: Record<string,
 const APP_ICONS: Record<string, number> = {
   bbva: 325813155, sabadell: 347887638, imagin: 1069665204, myinvestor: 1587906669, caixabank: 318806094, santander: 408043474, openbank: 1217874244,
   ing: 774858627, bankinter: 356160865, unicaja: 1467197366, abanca: 1542078962, kutxabank: 820843957, n26: 956857223, revolut: 932493382,
+  edenred: 597420333,
 };
 app.get("/icona/:clau", async (c) => {
   const id = APP_ICONS[c.req.param("clau")];
