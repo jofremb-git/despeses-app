@@ -97,7 +97,6 @@ export function Revisar() {
     setDone((d) => d.filter((x) => !ids.includes(x.tx.id)));
   }), []);
   const cards = useRef(new Map<number, HTMLElement>());
-  const order = useRef<number[]>([]);
   // Desfer: la targeta torna a créixer des de la fila plegada (sense que la resta salti de cop).
   const grow = useRef<{ id: number; from?: number } | null>(null);
   useLayoutEffect(() => {
@@ -141,9 +140,6 @@ export function Revisar() {
 
   if (!txs) return <Skeleton />;
 
-  // Ordre de la llista en aquesta visita: els moviments nous s'afegeixen al final.
-  for (const t of txs) if (!order.current.includes(t.id)) order.current.push(t.id);
-  const pos = (id: number) => order.current.indexOf(id);
 
   // Pagament de la drecera d'Apple Pay que el datàfon va rebutjar: no existeix, s'esborra.
   const declined = async (tx: Tx) => {
@@ -222,8 +218,10 @@ export function Revisar() {
       {txs.length === 0 && done.length === 0 && <p class="empty">{t("Tot revisat. Els moviments nous arribaran amb la propera sincronització.")}</p>}
       <div class="rcards">
         {[...txs.map((tx) => ({ tx, d: null as null | (typeof done)[number] })), ...done.map((d) => ({ tx: d.tx, d }))]
-          // L'ordre en què han arribat (el del servidor): cada targeta queda al seu lloc encara que es confirmi o es desfaci.
-          .sort((a, b) => pos(a.tx.id) - pos(b.tx.id))
+          // Del més nou al més antic. Va per la data (no per quan han arribat): els que entren després
+          // d'obrir la pantalla, o en passar de la còpia del mòbil a la del servidor, surten al seu lloc.
+          // Un confirmat conserva la data i no es mou.
+          .sort((a, b) => b.tx.date.localeCompare(a.tx.date) || b.tx.id - a.tx.id)
           .map(({ tx, d }) => {
           if (d) return <DoneRow key={`d${tx.id}`} tx={tx} label={d.label} from={d.h} onUndo={(h) => undo(tx, h)} />;
           const cur = currentChoice(tx);
