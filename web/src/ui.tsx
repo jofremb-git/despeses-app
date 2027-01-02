@@ -23,7 +23,7 @@ const BANKS: { re: RegExp; label: string; bg: string; fg?: string; app?: string 
   { re: /kutxabank/i, label: "KB", bg: "#d7282f", app: "kutxabank" },
   { re: /\bn26\b/i, label: "N26", bg: "#36a18b", app: "n26" },
   { re: /revolut/i, label: "R", bg: "#191c1f", app: "revolut" },
-  { re: /edenred|ticket/i, label: "TR", bg: "#e4002b" },
+  { re: /edenred|ticket/i, label: "TR", bg: "#e4002b", app: "edenred" },
   { re: /efectiu|cash/i, label: "€", bg: "#6b7f5a" },
 ];
 
