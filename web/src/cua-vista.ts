@@ -1,5 +1,6 @@
 // Com es veu un moviment mentre el canvi que hi has fet encara s'està enviant. Funcions pures (proves a test/).
-import type { Allocation, Tx } from "./api";
+import type { Allocation, Catalog, Tx } from "./api";
+import { cleanTag } from "../../src/shared/logic";
 
 export interface Op {
   seq?: number; id: string; method: "PUT" | "POST" | "DELETE"; path: string; body?: unknown;
@@ -38,8 +39,23 @@ function effect(op: Op): { ids: number[]; f: (t: Tx) => Tx | null } | null {
   };
 }
 
-/** Aplica els canvis, en ordre, a una resposta de /moviments (una llista o un de sol). Les altres queden igual. */
+/** Les etiquetes noves (p. ex. un viatge) es poden triar en altres moviments des que les deses, al davant de tot. */
+function withTags(cat: Catalog, ops: Op[]): Catalog {
+  const abans = cat.tags ?? [];
+  let tags = abans;
+  for (const op of ops) {
+    const b = (op.body ?? {}) as { allocations?: Partial<Allocation>[] } & Partial<Allocation>;
+    for (const a of b.allocations ?? [b]) {
+      const tag = cleanTag(a.tag), category_id = a.category_id;
+      if (tag && category_id && !tags.some((x) => x.category_id === category_id && x.tag === tag)) tags = [{ category_id, tag }, ...tags];
+    }
+  }
+  return tags === abans ? cat : { ...cat, tags };
+}
+
+/** Aplica els canvis, en ordre, a una resposta de /moviments (una llista o un de sol) o al catàleg. Les altres queden igual. */
 export function applyOps<T>(path: string, data: T, ops: Op[]): T {
+  if (path === "/cataleg" && data) return withTags(data as unknown as Catalog, ops) as unknown as T;
   if (!path.startsWith("/moviments") || !ops.length || !data) return data;
   const list = Array.isArray(data), revisar = /[?&]revisar=1/.test(path);
   let out = (list ? data : [data]) as Tx[];

@@ -26,6 +26,8 @@ let ops: Op[] = [];
 let read = false;
 let lastAt = 0;
 let blocked: "xarxa" | "sessio" | null = null;
+/** Per què no ha sortit l'últim enviament: no s'arriba al servidor (encara que hi hagi wifi) o el servidor falla. */
+let motiu: "xarxa" | "servidor" | null = null;
 export type CuaEvent = { type: "canvi" } | { type: "desat"; op: Op; res: any } | { type: "buida" } | { type: "rebutjat"; op: Op } | { type: "sessio" };
 const subs = new Set<(e: CuaEvent) => void>();
 const emit = (e: CuaEvent) => subs.forEach((f) => f(e));
@@ -38,7 +40,7 @@ export const rebutjats = () => ops.filter((o) => o.error);
 export function useCua() {
   const [, set] = useState(0);
   useEffect(() => onCua((e) => { if (e.type === "canvi") set((n) => n + 1); }), []);
-  return { pendents: pendents(), rebutjats: rebutjats() };
+  return { pendents: pendents(), rebutjats: rebutjats(), motiu };
 }
 
 // ---------- IndexedDB ----------
@@ -134,8 +136,8 @@ export async function buida(): Promise<void> {
   if (pendents().length || !read) throw new ApiError(0, t(WAITING));
 }
 
-async function sendNow(op: Op) {
-  const res = await api<{ ok?: boolean; saltats?: number[] }>(op.path, { method: op.method, body: op.body, op });
+async function sendNow(op: Op, signal?: AbortSignal) {
+  const res = await api<{ ok?: boolean; saltats?: number[] }>(op.path, { method: op.method, body: op.body, op, signal });
   // Una wifi amb pàgina d'entrada pot respondre 200 amb una altra cosa: això no és «desat».
   if (res?.ok !== true) throw new ApiError(0, t("Sense connexió"));
   const b = op.body as { ids?: number[] } | undefined;
@@ -159,8 +161,48 @@ export function envia(): Promise<void> {
   return running;
 }
 
-/** Amb dues finestres obertes, només una envia: així l'ordre es manté. */
-const locked = (f: () => Promise<void>): Promise<void> => (navigator.locks ? navigator.locks.request("despeses-cua", f) as Promise<void> : f());
+/** Quan s'espera una petició i el torn d'una altra finestra; si ho has demanat tu (`pressa`), menys. */
+const ESPERA = 20_000, ESPERA_PRESSA = 10_000, TORN = 25_000, TORN_PRESSA = 1500;
+let pressa = false;
+/** Talla el que s'està esperant ara: una petició penjada o el torn d'una altra finestra. */
+let talla: (() => void) | null = null;
+
+/**
+ * «Enviar ara», o ha tornat la connexió: no s'espera cap intent que ja estigués en marxa (amb una xarxa que no respon
+ * pot trigar molt), es talla i es comença de nou. Si el que es talla ja havia arribat, el servidor no l'aplica dos cops.
+ */
+export async function enviaAra(): Promise<void> {
+  wait = 0; pressa = true;
+  try {
+    if (running) { talla?.(); await running; }
+    await envia();
+  } finally { pressa = false; }
+}
+
+/**
+ * Amb dues finestres obertes, només una envia: així l'ordre es manté. Però el sistema pot adormir l'altra amb el torn
+ * agafat: passada una estona s'envia igualment (el servidor descarta els repetits i els que arriben tard).
+ */
+async function locked(f: () => Promise<void>): Promise<void> {
+  if (!navigator.locks) return f();
+  const c = new AbortController(), prou = () => c.abort(), timer = setTimeout(prou, pressa ? TORN_PRESSA : TORN);
+  let meu = false;
+  talla = prou;
+  try {
+    await navigator.locks.request("despeses-cua", { signal: c.signal }, () => { meu = true; clearTimeout(timer); talla = null; return f(); });
+  } catch (e) {
+    if (meu || !c.signal.aborted) throw e;
+    talla = null;
+    await f();
+  } finally { clearTimeout(timer); }
+}
+
+/** Envia un canvi, amb un temps màxim i de manera que es pugui tallar. */
+async function sendOrCut(op: Op) {
+  const c = new AbortController(), prou = () => c.abort(), timer = setTimeout(prou, pressa ? ESPERA_PRESSA : ESPERA);
+  talla = prou;
+  try { await sendNow(op, c.signal); } finally { clearTimeout(timer); if (talla === prou) talla = null; }
+}
 
 /** Es torna a provar, cada cop una mica més tard. */
 function retryLater() {
@@ -178,14 +220,15 @@ async function drain() {
   let sent = false;
   for (let op = pendents()[0]; op; op = pendents()[0]) {
     try {
-      await sendNow(op);
-      sent = true; wait = 0;
+      await sendOrCut(op);
+      sent = true; wait = 0; motiu = null;
       ops = ops.filter((o) => o.id !== op.id);
       // Si l'app es tanca just aquí, es tornarà a enviar i el servidor dirà que ja el té.
       await tx("readwrite", (s) => s.delete(op.seq!)).catch(() => {});
       emit({ type: "canvi" });
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
+      motiu = status === 0 ? "xarxa" : status === 401 ? null : "servidor";
       if (status === 401) { blocked = "sessio"; emit({ type: "sessio" }); break; }
       // Problemes de pas (xarxa, massa peticions, servidor caigut): s'espera i es torna a provar, cada cop una mica més tard.
       const passing = [0, 408, 426, 429, 502, 503, 504].includes(status) || status >= 520;
@@ -194,6 +237,7 @@ async function drain() {
         retryLater();
         break;
       }
+      motiu = null;
       op = { ...op, error: (e as Error).message, older: status === 409 };
       await save(op);
       emit({ type: "rebutjat", op });
@@ -224,7 +268,7 @@ export async function descarta(op: Op) {
 export function vigilaCua() {
   const go = () => { if (document.visibilityState === "visible") { wait = 0; void envia(); } };
   go();
-  addEventListener("online", go);
+  addEventListener("online", () => void enviaAra());
   document.addEventListener("visibilitychange", go);
   // Demana que el sistema no esborri les dades de l'app per falta d'espai.
   navigator.storage?.persist?.().catch(() => {});

@@ -1,5 +1,5 @@
 import { render } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "preact/hooks";
 import { ApiError, entrar, type Allocation, type Catalog, type Tx } from "./api";
 import { App, type AppState } from "./ctx";
 import { Deutes, Skeleton } from "./screens";
@@ -56,7 +56,7 @@ const EASE = "cubic-bezier(.25,1,.5,1)";
 function Root() {
   const [path, go] = usePath();
   // El catàleg guardat al mòbil permet pintar l'app a l'instant en obrir-la.
-  const [cat, setCat] = useState<Catalog | null>(() => peek<Catalog>("/cataleg") ?? null);
+  const [desat, setCat] = useState<Catalog | null>(() => peek<Catalog>("/cataleg") ?? null);
   const [authError, setAuthError] = useState(false);
   const [sheet, setSheet] = useState<{ kind: "tx"; tx: Tx; onDone?: () => void } | { kind: "manual"; onDone?: () => void } | null>(null);
   /** El servidor acaba de dir que falta l'assistent. La còpia del catàleg al mòbil pot ser d'abans de passar-lo. */
@@ -80,7 +80,8 @@ function Root() {
   // El número de Revisar. Es demana alhora que el catàleg (Inici fa la mateixa petició, i s'aprofita) i surt ja en
   // obrir amb el que hi havia l'últim cop. Els canvis que encara s'envien ja no hi compten.
   const { data: resum } = useApiData<{ pending: number }>(`/resum?mes=${thisMonth()}`, [version]);
-  useCua();
+  const cua = useCua().pendents;
+  const cat = useMemo(() => desat && applyOps("/cataleg", desat, cua), [desat, cua.map((o) => o.id).join()]);
   const list = peek<Tx[]>("/moviments?revisar=1");
   const pending = Math.max(0, (resum?.pending ?? 0) - (list ? list.length - applyOps("/moviments?revisar=1", list, pendents()).length : 0));
   useEffect(() => {
@@ -100,8 +101,8 @@ function Root() {
 
   useEffect(() => { if (falta) carregaAssistent().then((m) => setPrimer(() => m.Assistent), () => {}); }, [falta, online]);
 
-  const tags = useRef(cat?.tags);
-  tags.current = cat?.tags;
+  const tags = useRef(desat?.tags);
+  tags.current = desat?.tags;
   useEffect(() => onCua((e) => {
     if (e.type === "sessio") { clearCache(); setAuthError(true); } // la cua no s'esborra: s'enviarà quan tornis a entrar
     // Ja és tot al servidor: es tornen a demanar els totals.
@@ -111,7 +112,7 @@ function Root() {
       if (e.res.saltats?.length) toast(tn(e.res.saltats.length, "Un moviment ha canviat: torna'l a mirar", "{n} moviments han canviat: torna'ls a mirar"));
       if (e.res.aplicats) toast(t("Aplicat a {n} més", { n: e.res.aplicats }));
       const b = (e.op.body ?? {}) as { allocations?: Allocation[]; tag?: string | null; category_id?: number | null };
-      if ([...(b.allocations ?? []), b].some((a) => a.tag && !(tags.current ?? []).some((x) => x.category_id === a.category_id && x.tag === a.tag))) reloadCatalog();
+      if ([...(b.allocations ?? []), b].some((a) => a.tag && !(tags.current ?? []).some((x) => x.category_id === a.category_id && x.tag === a.tag))) { setCat((c) => peek<Catalog>("/cataleg") ?? c); reloadCatalog(); }
     }
   }), []);
 

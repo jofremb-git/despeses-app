@@ -42,6 +42,12 @@ Fora de rang només queda el codi que Inici no fa servir. No s'ha tocat: ja és 
 4. Un canvi més antic que l'últim del mateix moviment no el trepitja: avisa i decideixes tu.
 5. Si es confirma una targeta, s'envia el que s'hi veia.
 
+## Si hi ha connexió i els canvis no surten
+
+Comprova primer que la xarxa arribi al Worker (`curl -m 8 https://<la teva adreça>/api/cataleg`; un 401 és que hi arriba). A Espanya, alguns operadors bloquegen adreces de Cloudflare durant els partits de futbol: la resta d'internet va bé i l'app no (vist el 02-01-2027; historial a hayahora.futbol). L'app ho diu a l'avís de dalt i ho torna a provar sola. «Enviar ara» talla l'intent que estigui penjat i en comença un de nou.
+
+Mentre no s'envien, les etiquetes noves ja es poden triar (`withTags`, a `cua-vista.ts`). Els totals i els moviments afegits a mà, en canvi, no surten a les pantalles fins que arriben al servidor.
+
 Límit: si esborres l'app o les dades del lloc amb canvis per enviar, aquells es perden.
 
 ## Repetir-ho

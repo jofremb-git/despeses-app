@@ -20,8 +20,8 @@ export function entrar() {
 
 export interface Device { id: number; name: string; email: string; created_at: string; last_seen: string; seen_ago_ms: number }
 
-/** `op`: identificador d'un canvi de la cua (cua.ts), perquè el servidor no l'apliqui dues vegades. */
-interface Opts { method?: string; body?: unknown; op?: { id: string; at: number; force?: boolean } }
+/** `op`: identificador d'un canvi de la cua (cua.ts), perquè el servidor no l'apliqui dues vegades. `signal`: per deixar-ho córrer. */
+interface Opts { method?: string; body?: unknown; op?: { id: string; at: number; force?: boolean }; signal?: AbortSignal }
 
 /** Escriptures en marxa: mentre n'hi hagi, no es canvia de versió. */
 let writing = 0;
@@ -47,7 +47,7 @@ async function call<T>(path: string, opts: Opts): Promise<T> {
       // accepta amb més de 64 kB: llavors s'enviarà en tornar-la a obrir).
       keepalive: !!opts.op && (body?.length ?? 0) < 20_000,
       // Si una petició es queda penjada, que no aturi la cua per sempre: es torna a enviar i no s'aplica dos cops.
-      signal: opts.op ? AbortSignal.timeout(20_000) : undefined,
+      signal: opts.signal ?? (opts.op ? AbortSignal.timeout(20_000) : undefined),
     });
   } catch {
     throw new ApiError(0, t("Sense connexió"));
