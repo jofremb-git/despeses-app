@@ -50,7 +50,8 @@ async function mobil(nav, qui) {
     /** Un moviment ja revisat amb aquest nom, i la llista de Moviments oberta. */
     async moviment(nom) {
       const id = LLIURES.shift(); // cada cas, el seu: les proves van alhora sobre la mateixa base
-      await sql("UPDATE transactions SET merchant = ? WHERE id = ?", [nom, id]); return id;
+      await sql("UPDATE transactions SET merchant = ?, date = date('now') WHERE id = ?", [nom, id]);
+      await sql("UPDATE allocations SET month = strftime('%Y-%m', 'now') WHERE tx_id = ?", [id]); return id; // del mes que s'obre
     },
     async fitxa(nom) {
       if (!(await p.locator("li.tx").count())) { await p.locator(".tabbar a").nth(2).click(); await p.locator("button", { hasText: "Moviments" }).first().click(); }
@@ -154,9 +155,40 @@ const CASOS = {
     const p = await m.obre(); await p.locator(".offline", { hasText: "no s'ha desat" }).waitFor({ timeout: 6000 }); return (await nota()) === "recent" || "l'antiga l'ha trepitjada";
   },
   "una petició penjada no atura la cua": async (m, nom) => {
-    await m.xarxa(); await m.obre(() => { const t = AbortSignal.timeout; AbortSignal.timeout = () => t.call(AbortSignal, 1200); }); await m.xarxa({ abans: 6000 });
+    await m.xarxa(); await m.obre(() => { const t = window.setTimeout; window.setTimeout = (f, ms, ...a) => t(f, ms === 20000 ? 1200 : ms, ...a); }); await m.xarxa({ abans: 6000 });
     await m.afegeix(nom); await dorm(300); await m.xarxa(); if (!(await fins(() => quants(nom), 5500))) return "la cua s'ha aturat"; await dorm(3000);
     const n = await quants(nom); return n === 1 || `aplicat ${n} cops`;
+  },
+  "xarxa encallada: una etiqueta nova ja es pot triar en un altre moviment": async (m, nom) => {
+    const [a, b] = [await m.moviment(nom + "a"), await m.moviment(nom + "b")], cat = (await sql("SELECT id FROM categories WHERE tag_label IS NOT NULL AND block = 'despesa' LIMIT 1"))[0].id, tag = "Viatge " + nom;
+    await sql("UPDATE allocations SET category_id = ?, type = 'despesa', person_id = NULL, tag = NULL WHERE tx_id IN (?, ?)", [cat, a, b]);
+    await m.xarxa(); const p = await m.obre(); await m.fitxa(nom + "a"); await m.xarxa({ abans: 60000 }); await p.locator("#tagfield").fill(tag); await p.locator(".sheet .sheetaction button").click(); await p.waitForSelector(".sheet", { state: "detached" });
+    const xip = () => p.locator(".tagchips .pick", { hasText: tag }).waitFor({ timeout: 2000 }).then(() => true, () => false);
+    await m.fitxa(nom + "b"); if (!(await xip())) return "no surt mentre s'envia";
+    // I no desapareix en cap moment mentre arriba al servidor.
+    await p.evaluate((x) => { window.falta = 0; const mira = () => { if (![...document.querySelectorAll(".tagchips .pick")].some((e) => e.textContent === x)) window.falta++; requestAnimationFrame(mira); }; mira(); }, tag);
+    await m.xarxa(); await p.evaluate(() => dispatchEvent(new Event("online")));
+    if (!(await fins(async () => (await m.enCua()) === 0, 5000))) return "no s'envia"; await dorm(800);
+    if (await p.evaluate(() => window.falta)) return "l'etiqueta desapareix un moment";
+    await p.locator(".tagchips .pick", { hasText: tag }).click(); await p.locator(".sheet .sheetaction button").click();
+    return (await fins(async () => (await sql("SELECT COUNT(*) AS n FROM allocations WHERE tag = ?", [tag]))[0].n === 2)) || "no han quedat tots dos al mateix viatge";
+  },
+  "xarxa encallada: «Enviar ara» envia de seguida quan torna": async (m, nom) => {
+    await m.xarxa(); const p = await m.obre(); await m.xarxa({ abans: 60000 }); await m.afegeix(nom); await p.locator("button.offline").click(); await dorm(400);
+    await m.xarxa(); await p.locator(".sheet button", { hasText: "Enviar ara" }).click();
+    if (!(await fins(() => quants(nom), 3000))) return "el botó no fa res"; await dorm(500); const n = await quants(nom); return n === 1 || `aplicat ${n} cops`;
+  },
+  "xarxa encallada: «Enviar ara» diu que ho prova i per què no pot": async (m, nom) => {
+    await m.xarxa(); const p = await m.obre(); await m.xarxa({ abans: 60000 }); await m.afegeix(nom); await p.locator("button.offline").click(); await dorm(400);
+    await p.locator(".sheet button", { hasText: "Enviar ara" }).click(); const diu = (x, timeout) => p.locator(".sheet", { hasText: x }).waitFor({ timeout }).then(() => true, () => false);
+    if (!(await diu("Enviant…", 800))) return "no diu que ho prova"; if (!(await diu("no arriba al servidor", 12000))) return "no diu per què";
+    if (process.env.FOTO) await p.screenshot({ path: join(process.env.FOTO, `avis-${m.nav}.png`) });
+    return (await m.enCua()) === 1 || "s'ha perdut";
+  },
+  "una altra finestra adormida no atura «Enviar ara»": async (m, nom) => {
+    await m.xarxa(); const p = await m.obre(), p2 = await m.ctx.newPage(); await p2.goto(BASE + "/sw.js"); await p2.evaluate(() => { navigator.locks.request("despeses-cua", () => new Promise(() => {})); });
+    await p.bringToFront(); await m.afegeix(nom); await p.locator("button.offline").click(); await dorm(400); await p.locator(".sheet button", { hasText: "Enviar ara" }).click();
+    return (await fins(() => quants(nom), 4000)) === 1 || "la cua espera per sempre";
   },
   "confirmar-ne centenars de cop no encalla la cua": perTorns(async (m, nom) => {
     // Prou llarg per passar dels 64 kB que el navegador admet en una petició que sobreviu a la pàgina.

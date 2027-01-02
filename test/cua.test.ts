@@ -26,6 +26,12 @@ describe("canvis que encara s'envien, vistos a les llistes", () => {
     const r = applyOps("/moviments/1", tx(1), ops);
     expect(r.note).toBe("b"); expect(applyOps("/moviments/1", r, ops)).toEqual(r);
   });
+  it("una etiqueta nova surt al catàleg abans d'enviar-se, un sol cop i al davant", () => {
+    const cat = { tags: [{ category_id: 7, tag: "Roma" }] }, al = (tag: string) => op({ body: { allocations: [{ category_id: 7, tag }] } });
+    expect(applyOps("/cataleg", cat, [al("Oslo"), al(" Oslo "), al("Roma")]).tags.map((x) => x.tag)).toEqual(["Oslo", "Roma"]);
+    expect(applyOps("/cataleg", {} as typeof cat, [op({ method: "POST", path: "/moviments", body: { category_id: 7, tag: "Oslo" } })]).tags).toEqual([{ category_id: 7, tag: "Oslo" }]);
+    expect(applyOps("/cataleg", cat, [al("Roma"), confirma(1)])).toBe(cat);
+  });
   it("esborrar el treu de la llista; les altres respostes no es toquen", () => {
     const del = op({ method: "DELETE" });
     expect(applyOps("/moviments?mes=2026-01", [tx(1), tx(2)], [del]).map((t) => t.id)).toEqual([2]);

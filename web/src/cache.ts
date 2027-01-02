@@ -45,7 +45,7 @@ export function applySaved(op: Op) {
   const stored = (() => { try { return Object.keys(localStorage).filter((k) => k.startsWith(KEY)).map((k) => k.slice(KEY.length)); } catch { return []; } })();
   const paths = [...new Set([...mem.keys(), ...stored])];
   const before = peek<Tx[]>(REVISAR)?.length ?? 0;
-  for (const p of paths) if (p.startsWith("/moviments")) { const v = peek(p), n = applyOps(p, v, [op]); if (n !== v) put(p, n); }
+  for (const p of paths) if (p.startsWith("/moviments") || p === "/cataleg") { const v = peek(p), n = applyOps(p, v, [op]); if (n !== v) put(p, n); }
   const less = before - (peek<Tx[]>(REVISAR)?.length ?? 0);
   if (less) for (const p of paths) if (p.startsWith("/resum")) { const v = peek<{ pending: number }>(p); if (v) put(p, { ...v, pending: Math.max(0, v.pending - less) }); }
 }

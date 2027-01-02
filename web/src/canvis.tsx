@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Allocation, Tx } from "./api";
 import { fetchFresh } from "./cache";
 import { useApp } from "./ctx";
-import { descarta, envia, reintenta, useCua } from "./cua";
+import { descarta, enviaAra, reintenta, useCua } from "./cua";
 import { applyOps, type Op } from "./cua-vista";
 import { Sheet } from "./fitxa";
 import { dayLabel, money } from "./fmt";
@@ -16,7 +16,9 @@ const n = (k: number, one: string, many: string) => (k === 1 ? `1 ${one}` : `${k
 
 /** Avís discret de dalt: sense connexió, canvis que encara no s'han pogut enviar i canvis que no s'han desat. */
 export function AvisCua({ online }: { online: boolean }) {
-  const { pendents, rebutjats } = useCua();
+  const { pendents, rebutjats, motiu } = useCua();
+  const [sending, setSending] = useState(false);
+  const send = async () => { setSending(true); try { await enviaAra(); } finally { setSending(false); } };
   const [open, setOpen] = useState(false);
   // Desar triga un moment: només s'avisa si passa més estona del normal.
   const [slow, setSlow] = useState(false);
@@ -29,7 +31,7 @@ export function AvisCua({ online }: { online: boolean }) {
   const toSend = tn(pendents.length, "{n} canvi per enviar", "{n} canvis per enviar");
   const text = rebutjats.length ? tn(rebutjats.length, "{n} canvi no s'ha desat", "{n} canvis no s'han desat")
     : !online ? `${t("Sense connexió")} · ${waiting ? toSend : t("les dades poden no estar al dia")}`
-    : waiting && slow ? toSend : null;
+    : waiting && slow ? (motiu === "xarxa" ? `${t("No s'arriba al servidor")} · ${toSend}` : toSend) : null;
   useEffect(() => { if (!waiting && !rebutjats.length) setOpen(false); }, [waiting, rebutjats.length]);
   return (
     <>
@@ -41,9 +43,11 @@ export function AvisCua({ online }: { online: boolean }) {
           {rebutjats.map((op) => <Rebutjat key={op.id} op={op} close={() => setOpen(false)} />)}
           {waiting && (
             <>
-              <p class="muted small">{t("Desats al mòbil. S'enviaran sols quan hi hagi connexió.")}</p>
+              <p class="muted small">{online && motiu === "xarxa" ? t("El mòbil té connexió, però aquesta xarxa no arriba al servidor de l'app. Prova-ho amb les dades mòbils o amb una altra wifi. Els canvis són al mòbil i s'enviaran sols.")
+                : online && motiu === "servidor" ? t("El servidor de l'app no respon bé. Els canvis són al mòbil i es tornarà a provar sol.")
+                : t("Desats al mòbil. S'enviaran sols quan hi hagi connexió.")}</p>
               <ul class="cua">{pendents.map((op) => <li key={op.id}>{op.what}</li>)}</ul>
-              <button class="btn wide" onClick={() => envia()}>{t("Enviar ara")}</button>
+              <button class="btn wide" disabled={sending} onClick={send}>{sending ? t("Enviant…") : t("Enviar ara")}</button>
             </>
           )}
         </Sheet>
